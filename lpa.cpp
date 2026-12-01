@@ -20,7 +20,9 @@
 #include <thread>
 #include <iostream>
 #include <errors.h>
+#ifdef LPAD_ENABLE_GBINDER
 #include "drivers/gbinder/gbinder.hpp"
+#endif
 
 // Runs in a separate thread, the driver is invoked from the same thread as the LPA object. The driver can implement a worker thread internally
 // but the driver methods are blocking and synchronous.

@@ -30,14 +30,14 @@
 #include "errors.h"
 
 extern "C" {
-#include <euicc.h>
+#include <euicc/euicc.h>
 }
 
 extern "C" {
-#include <es8p.h>
-#include <es9p.h>
-#include <es10c_ex.h>
-#include <es10c.h>
+#include <euicc/es8p.h>
+#include <euicc/es9p.h>
+#include <euicc/es10c_ex.h>
+#include <euicc/es10c.h>
 }
 
 struct EuiccInfo
