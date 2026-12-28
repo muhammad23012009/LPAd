@@ -18,6 +18,8 @@
 #include "gbinderinterface.h"
 #include "gbinder.hpp"
 
+#include <cstdlib>
+#include <cstring>
 #include <format>
 #include <future>
 #include <iostream>
@@ -411,21 +413,35 @@ GBinderInterface::Uint8Ptr GBinderInterface::transmit(Uint8Ptr command)
             g_main_loop_run(m_loop);
         }
 
-        size_t response_len = g_lastIccIoResult.simResponse.len / 2 + 2;
-        uint8_t* response_bytes = (uint8_t*)std::malloc(response_len);
+        const char* hex_response = g_lastIccIoResult.simResponse.data.str;
+        if (!hex_response) {
+            std::cerr << "Empty APDU response from radio" << std::endl;
+            return make_uint8_ptr(nullptr, size_t{0});
+        }
+
+        size_t response_len = std::strlen(hex_response) / 2 + 2;
+        uint8_t* response_bytes = static_cast<uint8_t*>(std::malloc(response_len));
+        if (!response_bytes) {
+            std::free(const_cast<char*>(hex_response));
+            g_lastIccIoResult.simResponse.data.str = nullptr;
+            return make_uint8_ptr(nullptr, size_t{0});
+        }
 
         try {
-            hex2bin(g_lastIccIoResult.simResponse.data.str, (char*)response_bytes);
+            hexToBytes(hex_response, response_bytes);
         } catch (const std::invalid_argument& e) {
             std::cerr << "Error converting hex to binary: " << e.what() << std::endl;
             std::free(response_bytes);
+            std::free(const_cast<char*>(hex_response));
+            g_lastIccIoResult.simResponse.data.str = nullptr;
             return make_uint8_ptr(nullptr, size_t{0});
         }
 
         response_bytes[response_len - 2] = static_cast<uint8_t>(g_lastIccIoResult.sw1);
         response_bytes[response_len - 1] = static_cast<uint8_t>(g_lastIccIoResult.sw2);
 
-        std::free((void*)g_lastIccIoResult.simResponse.data.str);
+        std::free(const_cast<char*>(hex_response));
+        g_lastIccIoResult.simResponse.data.str = nullptr;
 
         return make_uint8_ptr(response_bytes, response_len);
     });
