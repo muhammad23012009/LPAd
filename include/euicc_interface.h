@@ -18,30 +18,39 @@
 #ifndef EUICC_INTERFACE_H
 #define EUICC_INTERFACE_H
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
+#include <utility>
 
-// https://stackoverflow.com/a/17261928
-static int char2int(char input)
+// Convert one hexadecimal character to its numeric value (0..15).
+constexpr uint8_t hexNibble(char c)
 {
-    if (input >= '0' && input <= '9')
-        return input - '0';
-    if (input >= 'A' && input <= 'F')
-        return input - 'A' + 10;
-    if (input >= 'a' && input <= 'f')
-        return input - 'a' + 10;
-    throw std::invalid_argument("Invalid input string");
+    if (c >= '0' && c <= '9')
+        return static_cast<uint8_t>(c - '0');
+    if (c >= 'a' && c <= 'f')
+        return static_cast<uint8_t>(c - 'a' + 10);
+    if (c >= 'A' && c <= 'F')
+        return static_cast<uint8_t>(c - 'A' + 10);
+    throw std::invalid_argument("Invalid hexadecimal digit");
 }
 
-// This function assumes src to be a zero terminated sanitized string with
-// an even number of [0-9a-f] characters, and target to be sufficiently large
-static void hex2bin(const char* src, char* target)
+// Decode a NUL-terminated, even-length hex string into target, which must
+// provide strlen(src) / 2 bytes. Throws std::invalid_argument on invalid input.
+inline void hexToBytes(const char* src, uint8_t* target)
 {
-    while(*src && src[1])
-    {
-        *(target++) = char2int(*src)*16 + char2int(src[1]);
-        src += 2;
-    }
+    if (!src)
+        throw std::invalid_argument("Null hexadecimal string");
+
+    std::size_t len = 0;
+    while (src[len] != '\0')
+        ++len;
+    if (len % 2 != 0)
+        throw std::invalid_argument("Odd-length hexadecimal string");
+
+    for (std::size_t i = 0; i < len; i += 2)
+        target[i / 2] = static_cast<uint8_t>((hexNibble(src[i]) << 4) | hexNibble(src[i + 1]));
 }
 
 class EuiccInterface
